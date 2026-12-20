@@ -19,6 +19,20 @@ IS_WINDOWS = platform.system() == 'Windows'
 backend_dir = os.path.join('.', 'backend')
 frontend_dist = os.path.join('.', 'frontend', 'dist')
 
+
+def _package_sources(package):
+    """(source, destination) pairs for one backend package: source files only, no bytecode caches."""
+    pairs = []
+    root_dir = os.path.join(backend_dir, package)
+    for root, dirs, files in os.walk(root_dir):
+        dirs[:] = [d for d in dirs if d != '__pycache__']
+        rel = os.path.relpath(root, root_dir)
+        dest = package if rel == '.' else os.path.join(package, rel)
+        for name in files:
+            if not name.endswith(('.pyc', '.pyo')):
+                pairs.append((os.path.join(root, name), dest))
+    return pairs
+
 # Icon file (platform-specific format, None if not present)
 _icns_path = os.path.join('.', 'assets', 'icon.icns')
 _ico_path = os.path.join('.', 'assets', 'icon.ico')
@@ -43,10 +57,7 @@ a = Analysis(
         (frontend_dist, 'frontend_dist'),
         # Backend source (string import "main:app" needs these on disk)
         (os.path.join(backend_dir, 'main.py'), '.'),
-        (os.path.join(backend_dir, 'routers'), 'routers'),
-        (os.path.join(backend_dir, 'services'), 'services'),
-        (os.path.join(backend_dir, 'models'), 'models'),
-    ],
+    ] + _package_sources('routers') + _package_sources('services') + _package_sources('models'),
     hiddenimports=uvicorn_hiddenimports + httpx_hiddenimports + httpcore_hiddenimports + [
         # uvicorn internals
         'uvicorn.logging',
